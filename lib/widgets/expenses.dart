@@ -27,6 +27,17 @@ class _ExpensesState extends State<Expenses> {
   @override
   Widget build(BuildContext context) {
     return  Scaffold(
+      appBar: AppBar(
+        actions: [
+          IconButton(
+            onPressed: () {
+              print('Add new expense');
+            },
+            icon: const Icon(Icons.add),
+          )
+        ],
+        title: const Text('MicroSkills Expense Tracker'),
+      ),
       body: Column(
         children: [
           const Text('The charts go here!'),
