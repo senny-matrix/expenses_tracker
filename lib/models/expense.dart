@@ -31,7 +31,7 @@ class Expense {
   final DateTime date;
   final Category category;
 
-  get formattedDate {
-
+  String get formattedDate {
+    return date
   }
 }
