@@ -31,14 +31,29 @@ class _NewExpenseState extends State<NewExpense> {
             keyboardType: TextInputType.text, //default so not necessary
             decoration: const InputDecoration(label: Text('Title')),
           ),
-          TextField(
-            controller: _amountController,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              label: Text('Amount'),
-              prefixText: 'TZS ',
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _amountController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    label: Text('Amount'),
+                    prefixText: 'TZS ',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Row(
+                  children: [
+
+                  ],
+                ),
+              ),
+            ],
           ),
+
           Row(
             children: [
               TextButton(onPressed: () {
