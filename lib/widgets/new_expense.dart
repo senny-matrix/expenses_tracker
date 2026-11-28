@@ -20,7 +20,9 @@ class _NewExpenseState extends State<NewExpense> {
       initialDate: now,
       firstDate: firstDate,
       lastDate: now,
-    );
+    ).then((value){
+      
+    });
   }
 
   @override
