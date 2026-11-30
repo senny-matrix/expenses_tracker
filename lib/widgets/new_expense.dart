@@ -44,6 +44,14 @@ class _NewExpenseState extends State<NewExpense> {
         amountIsInvalid ||
         _selectedDate == null) {
       // Show error message
+      showDialog(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Invalid Input'),
+        content: Text('Please make sure valid title, amount date and category was entered.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'),),
+        ],
+      ));
+      return;
     }
   }
 
