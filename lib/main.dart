@@ -5,14 +5,31 @@ var kColorScheme = ColorScheme.fromSeed(seedColor: const Color.fromARGB(255, 96,
 void main() {
   runApp(
     MaterialApp(
-      theme: ThemeData().copyWith(
+      theme: ThemeData(
         colorScheme: kColorScheme,
-        appBarTheme: const AppBarTheme().copyWith(
+        appBarTheme: AppBarThemeData(
           backgroundColor: kColorScheme.onPrimaryContainer,
           foregroundColor: kColorScheme.primaryContainer,
         ),
+        cardTheme: CardThemeData(
+          color: kColorScheme.secondaryContainer,
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: kColorScheme.primaryContainer,
+            foregroundColor: kColorScheme.onPrimaryContainer,
+          ),
+        ),
+        textTheme: TextTheme(
+          titleLarge: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: kColorScheme.onSecondaryContainer,
+            fontSize: 16,
+          ),
+        ),
       ),
-      home: Expenses(),
+      home: const Expenses(),
     ),
   );
 }
