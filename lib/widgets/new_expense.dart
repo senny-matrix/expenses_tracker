@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:expense_tracker/models/expense.dart';
 
@@ -145,7 +143,7 @@ class _NewExpenseState extends State<NewExpense> {
                     return;
                   }
                   setState(() {
-                    _selectedCategory = value!;
+                    _selectedCategory = value;
                   });
                 },
               ),
