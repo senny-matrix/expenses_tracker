@@ -20,13 +20,11 @@ class ExpenseItem extends StatelessWidget {
             vertical: 10
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               expense.title,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: cardTextColor,
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: cardTextColor),
             ),
             SizedBox(height: 4,),
             Row(children: [
