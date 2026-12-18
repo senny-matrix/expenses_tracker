@@ -20,13 +20,38 @@ class Expense {
     required this.amount,
     required this.date,
     required this.category,
-  }) : id = uuid.v4();
+    String? id,
+  }) : id = id ?? uuid.v4();
+
+  /// Rebuilds an expense from a database row.
+  factory Expense.fromMap(Map<String, Object?> map) {
+    return Expense(
+      id: map['id'] as String,
+      title: map['title'] as String,
+      // SQLite may return a whole number as an int, so cast through num.
+      amount: (map['amount'] as num).toDouble(),
+      date: DateTime.parse(map['date'] as String),
+      category: Category.values.byName(map['category'] as String),
+    );
+  }
 
   final String id;
   final String title;
   final double amount;
   final DateTime date;
   final Category category;
+
+  /// The row to write to SQLite. Keys are the column names in the
+  /// `expenses` table.
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'amount': amount,
+      'date': date.toIso8601String(),
+      'category': category.name,
+    };
+  }
 
   String get formattedDate {
     return formatter.format(date);

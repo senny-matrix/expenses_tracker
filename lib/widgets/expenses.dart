@@ -1,3 +1,4 @@
+import 'package:expense_tracker/data/expense_database.dart';
 import 'package:expense_tracker/widgets/chart/chart.dart';
 import 'package:expense_tracker/widgets/expenses_list/expenses_list.dart';
 import 'package:expense_tracker/models/expense.dart';
@@ -12,20 +13,27 @@ class Expenses extends StatefulWidget {
 }
 
 class _ExpensesState extends State<Expenses> {
-  final List<Expense> _registeredExpenses = [
-    Expense(
-      title: 'Flutter Course',
-      amount: 19.99,
-      date: DateTime.now(),
-      category: Category.work,
-    ),
-    Expense(
-      title: 'Cinema',
-      amount: 15.00,
-      date: DateTime.now(),
-      category: Category.leisure,
-    ),
-  ];
+  final _database = ExpenseDatabase();
+  List<Expense> _registeredExpenses = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExpenses();
+  }
+
+  Future<void> _loadExpenses() async {
+    final expenses = await _database.loadExpenses();
+    // The widget may have been disposed while the query was running.
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _registeredExpenses = expenses;
+      _isLoading = false;
+    });
+  }
 
   void _openAddExpenseOverlay() {
     showModalBottomSheet(
@@ -36,30 +44,46 @@ class _ExpensesState extends State<Expenses> {
     );
   }
 
-  void _addExpense(Expense expense) {
+  Future<void> _addExpense(Expense expense) async {
+    await _database.insertExpense(expense);
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _registeredExpenses.add(expense);
     });
   }
 
-  void _removeExpense(Expense expense) {
+  Future<void> _removeExpense(Expense expense) async {
     final expenseIndex = _registeredExpenses.indexOf(expense);
+    await _database.deleteExpense(expense);
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _registeredExpenses.remove(expense);
     });
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        duration: Duration(seconds: 3),
+        duration: const Duration(seconds: 3),
         content: Text('${expense.title} removed.'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () {
+          onPressed: () async {
+            // Put the row back, so undoing also survives a restart.
+            await _database.insertExpense(expense);
+            if (!mounted) {
+              return;
+            }
             setState(() {
-              _registeredExpenses.insert(expenseIndex, expense);
+              _registeredExpenses.insert(
+                expenseIndex.clamp(0, _registeredExpenses.length),
+                expense,
+              );
             });
           },
-        )
+        ),
       ),
     );
   }
@@ -74,7 +98,9 @@ class _ExpensesState extends State<Expenses> {
       )
     );
 
-    if (_registeredExpenses.isNotEmpty) {
+    if (_isLoading) {
+      mainContent = const Center(child: CircularProgressIndicator());
+    } else if (_registeredExpenses.isNotEmpty) {
       mainContent = ExpensesList(
         expenses: _registeredExpenses,
         onRemoveExpense: _removeExpense,
