@@ -1,9 +1,15 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:expense_tracker/data/expense_csv.dart';
 import 'package:expense_tracker/data/expense_database.dart';
 import 'package:expense_tracker/widgets/chart/chart.dart';
 import 'package:expense_tracker/widgets/expenses_list/expenses_list.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/widgets/new_expense.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class Expenses extends StatefulWidget {
   const Expenses({super.key, this.database});
@@ -61,6 +67,97 @@ class _ExpensesState extends State<Expenses> {
     );
   }
 
+  /// Writes every expense to a CSV file chosen by the user.
+  Future<void> _exportExpenses() async {
+    final expenses = await _database.loadExpenses();
+    if (!mounted) {
+      return;
+    }
+    if (expenses.isEmpty) {
+      _showMessage('There are no expenses to export.');
+      return;
+    }
+
+    final csvText = encodeExpensesCsv(expenses);
+    final fileName =
+        'expenses-${DateFormat('yyyyMMdd-HHmm').format(DateTime.now())}.csv';
+
+    // The system save dialog (Storage Access Framework on Android) lets the
+    // user pick where to put the file - Downloads, Drive, a USB stick -
+    // without the app needing any storage permission.
+    final uri = await FilePicker.saveFile(
+      dialogTitle: 'Save expenses backup',
+      fileName: fileName,
+      mimeType: 'text/csv',
+      bytes: Uint8List.fromList(utf8.encode(csvText)),
+    );
+    if (uri == null || !mounted) {
+      return; // The user cancelled the dialog.
+    }
+    _showMessage('Exported ${expenses.length} expenses to $fileName.');
+  }
+
+  /// Reads a CSV file chosen by the user and merges it into the database.
+  Future<void> _importExpenses() async {
+    final file = await FilePicker.pickFile(
+      dialogTitle: 'Choose an expenses backup (CSV)',
+      // FileType.any on purpose: some file managers report CSV files as
+      // text/plain or application/octet-stream, and a filter would hide them.
+      type: FileType.any,
+    );
+    if (file == null || !mounted) {
+      return; // The user cancelled the dialog.
+    }
+
+    final List<Expense> expenses;
+    try {
+      final bytes = await file.readAsBytes();
+      // allowMalformed keeps a broken character from aborting the import.
+      final text = utf8.decode(bytes, allowMalformed: true);
+      expenses = decodeExpensesCsv(text);
+    } on ExpenseCsvFormatException catch (error) {
+      await _showImportError(error.message);
+      return;
+    } catch (error) {
+      await _showImportError('The file could not be read: $error');
+      return;
+    }
+
+    if (expenses.isEmpty) {
+      await _showImportError('The file does not contain any expenses.');
+      return;
+    }
+
+    await _database.importExpenses(expenses);
+    if (!mounted) {
+      return;
+    }
+    _showMessage('Imported ${expenses.length} expenses from ${file.name}.');
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _showImportError(String message) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Import failed'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
@@ -93,6 +190,39 @@ class _ExpensesState extends State<Expenses> {
               IconButton(
                 onPressed: _openAddExpenseOverlay,
                 icon: const Icon(Icons.add),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Backup',
+                onSelected: (value) {
+                  switch (value) {
+                    case 'export':
+                      _exportExpenses();
+                    case 'import':
+                      _importExpenses();
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'export',
+                    child: Row(
+                      children: [
+                        Icon(Icons.upload_file),
+                        SizedBox(width: 12),
+                        Text('Export to CSV'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'import',
+                    child: Row(
+                      children: [
+                        Icon(Icons.file_download_outlined),
+                        SizedBox(width: 12),
+                        Text('Import from CSV'),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
             title: const Text('MicroSkills Expense Tracker'),

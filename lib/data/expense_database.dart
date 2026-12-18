@@ -94,6 +94,30 @@ class ExpenseDatabase extends _$ExpenseDatabase {
     );
   }
 
+  /// CREATE (bulk): insert many expenses, replacing rows with the same id.
+  ///
+  /// Used when importing a CSV backup: rows already in the database are
+  /// updated, rows that are not are added. Everything happens in one
+  /// transaction.
+  Future<void> importExpenses(List<Expense> expenses) {
+    return batch((batch) {
+      batch.insertAll(
+        expensesTable,
+        [
+          for (final expense in expenses)
+            ExpensesTableCompanion(
+              id: Value(expense.id),
+              title: Value(expense.title),
+              amount: Value(expense.amount),
+              date: Value(expense.date),
+              category: Value(expense.category),
+            ),
+        ],
+        mode: InsertMode.insertOrReplace,
+      );
+    });
+  }
+
   /// DELETE: remove the row whose id matches.
   Future<void> deleteExpense(Expense expense) {
     return (delete(expensesTable)..where((row) => row.id.equals(expense.id))).go();
