@@ -29,7 +29,7 @@ class ExpenseItem extends StatelessWidget {
             SizedBox(height: 4,),
             Row(children: [
               Text(
-                '\$${expense.amount.toStringAsFixed(2)}',
+                'TZS ${expense.amount.toStringAsFixed(2)}',
                 style: theme.textTheme.bodyMedium?.copyWith(color: cardTextColor),
               ),
               const Spacer(),
