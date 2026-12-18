@@ -49,3 +49,7 @@ app.*.map.json
 
 # Gradle build output (AGP reports)
 android/build/
+
+# Generated documentation: the Markdown source is versioned, the PDF is
+# produced locally from it with pandoc + Chrome and is not tracked.
+DB_SQLITE_INTEGRATION_TUTORIAL.pdf
