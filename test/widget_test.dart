@@ -5,35 +5,28 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart' as p;
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:expense_tracker/data/expense_database.dart';
 import 'package:expense_tracker/widgets/expenses.dart';
 
 void main() {
-  // Widget tests run on the host computer, which has no SQLite plugin.
-  // The ffi factory gives the test process a real SQLite engine instead.
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
-
-  setUp(() async {
-    // Start every test with a fresh database file.
-    final dir = await databaseFactory.getDatabasesPath();
-    await databaseFactory.deleteDatabase(p.join(dir, 'expenses.db'));
-  });
-
   testWidgets('renders the expense tracker screen', (
     WidgetTester tester,
   ) async {
-    await tester.runAsync(() async {
-      await tester.pumpWidget(const MaterialApp(home: Expenses()));
+    // Drift can run against an in-memory SQLite database, so the test needs
+    // no plugin and never touches the file system.
+    final database = ExpenseDatabase(NativeDatabase.memory());
 
-      // Expenses are loaded from SQLite asynchronously, so pump until the
-      // seeded rows have arrived instead of guessing a delay.
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(home: Expenses(database: database)),
+      );
+
+      // The stream query is asynchronous, so pump until the seeded rows
+      // arrive instead of guessing a delay.
       for (var attempt = 0; attempt < 100; attempt++) {
         await tester.pump();
         if (find.text('Flutter Course').evaluate().isNotEmpty) {
@@ -49,5 +42,9 @@ void main() {
     // The two seeded expenses should be loaded from the database.
     expect(find.text('Flutter Course'), findsOneWidget);
     expect(find.text('Cinema'), findsOneWidget);
+
+    // Close inside runAsync: close() waits for the active stream query to
+    // cancel, which never finishes in the fake-async test zone.
+    await tester.runAsync(() => database.close());
   });
 }

@@ -1,84 +1,111 @@
-import 'package:path/path.dart' as p;
-import 'package:sqflite/sqflite.dart';
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
 
 import 'package:expense_tracker/models/expense.dart';
 
-/// Local, on-device storage for expenses, backed by SQLite.
+part 'expense_database.g.dart';
+
+/// Drift's description of the `expenses` table.
 ///
-/// The database file lives in the app's private directory, so the data
-/// survives restarts but is removed when the app is uninstalled.
-class ExpenseDatabase {
-  static const _fileName = 'expenses.db';
-  static const _table = 'expenses';
-  static const _version = 1;
+/// At build time Drift reads this class and generates:
+///  - an `expensesTable` table accessor on the database
+///  - an [ExpenseRow] data class (one object per row)
+///  - an [ExpensesTableCompanion] class used for inserts and updates
+@DataClassName('ExpenseRow')
+class ExpensesTable extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text().withLength(min: 1, max: 50)();
+  RealColumn get amount => real()();
+  DateTimeColumn get date => dateTime()();
 
-  Database? _db;
+  /// Stores the enum by name (`food`, `travel`, ...) and reads it back
+  /// as a [Category].
+  TextColumn get category => textEnum<Category>()();
 
-  /// Opens the database on first use and reuses it afterwards.
-  Future<Database> get _database async {
-    final existing = _db;
-    if (existing != null) {
-      return existing;
-    }
+  @override
+  Set<Column> get primaryKey => {id};
+}
 
-    final path = p.join(await getDatabasesPath(), _fileName);
-    final db = await openDatabase(path, version: _version, onCreate: _onCreate);
-    _db = db;
-    return db;
-  }
+@DriftDatabase(tables: [ExpensesTable])
+class ExpenseDatabase extends _$ExpenseDatabase {
+  /// Pass a [QueryExecutor] in tests to use an in-memory database.
+  /// In the app the default opens `expenses.sqlite` in the app folder.
+  ExpenseDatabase([QueryExecutor? executor])
+    : super(executor ?? driftDatabase(name: 'expenses'));
 
-  Future<void> _onCreate(Database db, int version) async {
-    await db.execute('''
-      CREATE TABLE $_table (
-        id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        amount REAL NOT NULL,
-        date TEXT NOT NULL,
-        category TEXT NOT NULL
-      )
-    ''');
+  @override
+  int get schemaVersion => 1;
 
-    // Seed the demo expenses the first time the app runs. They are only
-    // inserted once, so deleting them afterwards sticks.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (Migrator migrator) async {
+      await migrator.createAll();
+      await _seedDemoExpenses();
+    },
+  );
+
+  /// Seeds the demo expenses the first time the database is created.
+  Future<void> _seedDemoExpenses() async {
     final now = DateTime.now();
-    for (final expense in [
-      Expense(
-        title: 'Flutter Course',
-        amount: 19.99,
-        date: now,
-        category: Category.work,
-      ),
-      Expense(
-        title: 'Cinema',
-        amount: 15.00,
-        date: now,
-        category: Category.leisure,
-      ),
-    ]) {
-      await db.insert(_table, expense.toMap());
-    }
+    await batch((batch) {
+      batch.insertAll(expensesTable, [
+        ExpensesTableCompanion.insert(
+          id: uuid.v4(),
+          title: 'Flutter Course',
+          amount: 19.99,
+          date: now,
+          category: Category.work,
+        ),
+        ExpensesTableCompanion.insert(
+          id: uuid.v4(),
+          title: 'Cinema',
+          amount: 15.00,
+          date: now,
+          category: Category.leisure,
+        ),
+      ]);
+    });
   }
 
-  /// All stored expenses, in the order they were saved.
-  Future<List<Expense>> loadExpenses() async {
-    final db = await _database;
-    // Add `orderBy: 'date DESC'` if you would rather show newest first.
-    final rows = await db.query(_table);
-    return rows.map(Expense.fromMap).toList();
-  }
-
-  /// Inserts a new expense, or replaces it if the id already exists.
-  Future<void> insertExpense(Expense expense) async {
-    final db = await _database;
-    await db.insert(
-      _table,
-      expense.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+  /// READ: every expense, re-emitted whenever the table changes.
+  Stream<List<Expense>> watchExpenses() {
+    return select(expensesTable).watch().map(
+      (rows) => rows.map(_toModel).toList(),
     );
   }
 
-  Future<void> deleteExpense(Expense expense) async {
-    final db = await _database;
-    await db.delete(_table, where: 'id = ?', whereArgs: [expense.id]);
+  /// READ: a one-shot query.
+  Future<List<Expense>> loadExpenses() async {
+    final rows = await select(expensesTable).get();
+    return rows.map(_toModel).toList();
+  }
+
+  /// CREATE: insert an expense, replacing any row with the same id.
+  Future<void> insertExpense(Expense expense) {
+    return into(expensesTable).insert(
+      ExpensesTableCompanion(
+        id: Value(expense.id),
+        title: Value(expense.title),
+        amount: Value(expense.amount),
+        date: Value(expense.date),
+        category: Value(expense.category),
+      ),
+      mode: InsertMode.insertOrReplace,
+    );
+  }
+
+  /// DELETE: remove the row whose id matches.
+  Future<void> deleteExpense(Expense expense) {
+    return (delete(expensesTable)..where((row) => row.id.equals(expense.id))).go();
+  }
+
+  Expense _toModel(ExpenseRow row) {
+    return Expense(
+      id: row.id,
+      title: row.title,
+      amount: row.amount,
+      date: row.date,
+      category: row.category,
+    );
   }
 }

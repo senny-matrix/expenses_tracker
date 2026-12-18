@@ -36,8 +36,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   uuid: ^4.6.0
   intl: ^0.20.3
-  sqflite: ^2.4.7
-  path: ^1.9.1
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
 
 dev_dependencies:
   flutter_test:
@@ -49,7 +49,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  sqflite_common_ffi: ^2.4.8
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

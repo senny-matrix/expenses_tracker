@@ -6,33 +6,26 @@ import 'package:expense_tracker/widgets/new_expense.dart';
 import 'package:flutter/material.dart';
 
 class Expenses extends StatefulWidget {
-  const Expenses({super.key});
+  const Expenses({super.key, this.database});
+
+  /// Optional database override. Tests pass an in-memory database here.
+  final ExpenseDatabase? database;
 
   @override
   State<Expenses> createState() => _ExpensesState();
 }
 
 class _ExpensesState extends State<Expenses> {
-  final _database = ExpenseDatabase();
-  List<Expense> _registeredExpenses = [];
-  bool _isLoading = true;
+  late final ExpenseDatabase _database;
+  late final Stream<List<Expense>> _expensesStream;
 
   @override
   void initState() {
     super.initState();
-    _loadExpenses();
-  }
-
-  Future<void> _loadExpenses() async {
-    final expenses = await _database.loadExpenses();
-    // The widget may have been disposed while the query was running.
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _registeredExpenses = expenses;
-      _isLoading = false;
-    });
+    _database = widget.database ?? ExpenseDatabase();
+    // Created once here: calling watchExpenses() inside build would start a
+    // brand new query on every rebuild.
+    _expensesStream = _database.watchExpenses();
   }
 
   void _openAddExpenseOverlay() {
@@ -45,24 +38,15 @@ class _ExpensesState extends State<Expenses> {
   }
 
   Future<void> _addExpense(Expense expense) async {
+    // No setState needed: the stream pushes the new list to the UI.
     await _database.insertExpense(expense);
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _registeredExpenses.add(expense);
-    });
   }
 
   Future<void> _removeExpense(Expense expense) async {
-    final expenseIndex = _registeredExpenses.indexOf(expense);
     await _database.deleteExpense(expense);
     if (!mounted) {
       return;
     }
-    setState(() {
-      _registeredExpenses.remove(expense);
-    });
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -70,19 +54,8 @@ class _ExpensesState extends State<Expenses> {
         content: Text('${expense.title} removed.'),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () async {
-            // Put the row back, so undoing also survives a restart.
-            await _database.insertExpense(expense);
-            if (!mounted) {
-              return;
-            }
-            setState(() {
-              _registeredExpenses.insert(
-                expenseIndex.clamp(0, _registeredExpenses.length),
-                expense,
-              );
-            });
-          },
+          // Re-inserting with the same id puts the row back.
+          onPressed: () => _database.insertExpense(expense),
         ),
       ),
     );
@@ -91,48 +64,54 @@ class _ExpensesState extends State<Expenses> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
-    Widget mainContent = Center(
-      child: Text(
-        'No expenses found. Start adding some!',
-        style: Theme.of(context).textTheme.titleLarge,
-      )
-    );
 
-    if (_isLoading) {
-      mainContent = const Center(child: CircularProgressIndicator());
-    } else if (_registeredExpenses.isNotEmpty) {
-      mainContent = ExpensesList(
-        expenses: _registeredExpenses,
-        onRemoveExpense: _removeExpense,
-      );
-    }
-    return Scaffold(
-      appBar: AppBar(
-        actions: [
-          IconButton(
-            onPressed: _openAddExpenseOverlay,
-            icon: const Icon(Icons.add),
+    return StreamBuilder<List<Expense>>(
+      stream: _expensesStream,
+      builder: (context, snapshot) {
+        final expenses = snapshot.data ?? const <Expense>[];
+
+        Widget mainContent;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          mainContent = const Center(child: CircularProgressIndicator());
+        } else if (expenses.isEmpty) {
+          mainContent = Center(
+            child: Text(
+              'No expenses found. Start adding some!',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          );
+        } else {
+          mainContent = ExpensesList(
+            expenses: expenses,
+            onRemoveExpense: _removeExpense,
+          );
+        }
+
+        return Scaffold(
+          appBar: AppBar(
+            actions: [
+              IconButton(
+                onPressed: _openAddExpenseOverlay,
+                icon: const Icon(Icons.add),
+              ),
+            ],
+            title: const Text('MicroSkills Expense Tracker'),
           ),
-        ],
-        title: const Text('MicroSkills Expense Tracker'),
-      ),
-      body: width < 600 ? Column(
-        children: [
-          Chart(expenses: _registeredExpenses),
-          Expanded(
-            child: mainContent,
-          ),
-        ],
-      ): Row(
-        children: [
-          Expanded(
-            child: Chart(expenses: _registeredExpenses),
-          ),
-          Expanded(
-            child: mainContent,
-          ),
-        ],
-      ),
+          body: width < 600
+              ? Column(
+                  children: [
+                    Chart(expenses: expenses),
+                    Expanded(child: mainContent),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: Chart(expenses: expenses)),
+                    Expanded(child: mainContent),
+                  ],
+                ),
+        );
+      },
     );
   }
 }
