@@ -170,4 +170,55 @@ void main() {
 
     expect(decodeExpensesCsv(csv), hasLength(2));
   });
+
+  test('round-trips a description, including commas and newlines', () {
+    final withDescription = Expense(
+      id: 'd-1',
+      title: 'Dinner',
+      amount: 30,
+      date: DateTime(2026, 4, 5),
+      category: Category.food,
+      description: 'Dinner with the team,\nsecond floor restaurant',
+    );
+
+    final decoded = decodeExpensesCsv(encodeExpensesCsv([withDescription]));
+
+    expect(
+      decoded.single.description,
+      'Dinner with the team,\nsecond floor restaurant',
+    );
+  });
+
+  test('a blank description comes back as null', () {
+    final decoded = decodeExpensesCsv(encodeExpensesCsv([expenses.first]));
+
+    expect(decoded.single.description, isNull);
+  });
+
+  test('imports a backup written before the description column existed', () {
+    const oldBackup =
+        'id,title,amount,date,category\na1,Bus,50.0,2026-03-04,travel\n';
+
+    final decoded = decodeExpensesCsv(oldBackup);
+
+    expect(decoded.single.title, 'Bus');
+    expect(decoded.single.description, isNull);
+  });
+
+  test('rejects a description that is too long', () {
+    final tooLong = 'x' * (maxDescriptionLength + 1);
+    final csv = 'id,title,amount,date,category,description\n'
+        'a1,Bus,50.0,2026-03-04,travel,$tooLong\n';
+
+    expect(
+      () => decodeExpensesCsv(csv),
+      throwsA(
+        isA<ExpenseCsvFormatException>().having(
+          (e) => e.message,
+          'message',
+          contains('description is longer'),
+        ),
+      ),
+    );
+  });
 }

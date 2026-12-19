@@ -1,9 +1,15 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:expense_tracker/data/expense_database.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  // Every test opens its own in-memory database, and the migration test
+  // opens a second one while the shared one exists. Drift warns about that
+  // by default in debug builds - harmless for these isolated databases.
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
   late ExpenseDatabase db;
 
   setUp(() => db = ExpenseDatabase(NativeDatabase.memory()));
@@ -39,6 +45,74 @@ void main() {
     expect(updated.amount, 25.5);
     expect(updated.date, DateTime(2026, 2, 3));
     expect(updated.category, Category.travel);
+  });
+
+  test('the description is optional and survives insert and update', () async {
+    await db.insertExpense(
+      Expense(
+        id: 'd-1',
+        title: 'Lunch',
+        amount: 5,
+        date: DateTime(2026, 5, 1),
+        category: Category.food,
+        description: 'With Mary at the corner cafe',
+      ),
+    );
+
+    var rows = await db.loadExpenses();
+    expect(
+      rows.firstWhere((e) => e.id == 'd-1').description,
+      'With Mary at the corner cafe',
+    );
+
+    // Editing with no description clears the column.
+    await db.updateExpense(
+      Expense(
+        id: 'd-1',
+        title: 'Lunch',
+        amount: 5,
+        date: DateTime(2026, 5, 1),
+        category: Category.food,
+      ),
+    );
+
+    rows = await db.loadExpenses();
+    expect(rows.firstWhere((e) => e.id == 'd-1').description, isNull);
+  });
+
+  test('migrates a version 1 database to version 2, keeping its rows', () async {
+    // Build an old (version 1) database by hand: the expenses_table without
+    // the description column, one row, and user_version = 1.
+    final v1 = NativeDatabase.memory(
+      setup: (raw) {
+        raw.execute('''
+          CREATE TABLE "expenses_table" (
+            "id" TEXT NOT NULL,
+            "title" TEXT NOT NULL,
+            "amount" REAL NOT NULL,
+            "date" INTEGER NOT NULL,
+            "category" TEXT NOT NULL,
+            PRIMARY KEY ("id")
+          )
+        ''');
+        raw.execute(
+          'INSERT INTO expenses_table (id, title, amount, date, category) '
+          "VALUES ('old-1', 'Old expense', 12.5, 1750000000, 'food')",
+        );
+        raw.execute('PRAGMA user_version = 1;');
+      },
+    );
+
+    final migrated = ExpenseDatabase(v1);
+    addTearDown(migrated.close);
+
+    final rows = await migrated.loadExpenses();
+
+    // The old row survived the migration, with no description yet.
+    expect(rows, hasLength(1));
+    expect(rows.single.title, 'Old expense');
+    expect(rows.single.amount, 12.5);
+    expect(rows.single.description, isNull);
   });
 
   test('importExpenses updates rows with a known id and adds new ones', () async {

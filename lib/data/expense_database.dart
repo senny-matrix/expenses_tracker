@@ -22,6 +22,9 @@ class ExpensesTable extends Table {
   /// as a [Category].
   TextColumn get category => textEnum<Category>()();
 
+  /// Optional, so it is nullable in SQL and may be null in Dart.
+  TextColumn get description => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -34,13 +37,21 @@ class ExpenseDatabase extends _$ExpenseDatabase {
     : super(executor ?? driftDatabase(name: 'expenses'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator migrator) async {
       await migrator.createAll();
       await _seedDemoExpenses();
+    },
+    // Runs on an existing database whose version is lower than
+    // schemaVersion, so phones that already have expenses keep them.
+    onUpgrade: (Migrator migrator, int from, int to) async {
+      if (from < 2) {
+        // Version 2 added the optional description column.
+        await migrator.addColumn(expensesTable, expensesTable.description);
+      }
     },
   );
 
@@ -62,6 +73,7 @@ class ExpenseDatabase extends _$ExpenseDatabase {
           amount: 15.00,
           date: now,
           category: Category.leisure,
+          description: const Value('Movie night with the family'),
         ),
       ]);
     });
@@ -89,6 +101,7 @@ class ExpenseDatabase extends _$ExpenseDatabase {
         amount: Value(expense.amount),
         date: Value(expense.date),
         category: Value(expense.category),
+        description: Value(expense.description),
       ),
       mode: InsertMode.insertOrReplace,
     );
@@ -106,6 +119,7 @@ class ExpenseDatabase extends _$ExpenseDatabase {
             amount: Value(expense.amount),
             date: Value(expense.date),
             category: Value(expense.category),
+            description: Value(expense.description),
           ),
         );
   }
@@ -127,6 +141,7 @@ class ExpenseDatabase extends _$ExpenseDatabase {
               amount: Value(expense.amount),
               date: Value(expense.date),
               category: Value(expense.category),
+              description: Value(expense.description),
             ),
         ],
         mode: InsertMode.insertOrReplace,
@@ -146,6 +161,7 @@ class ExpenseDatabase extends _$ExpenseDatabase {
       amount: row.amount,
       date: row.date,
       category: row.category,
+      description: row.description,
     );
   }
 }

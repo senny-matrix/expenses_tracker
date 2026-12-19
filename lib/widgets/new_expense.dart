@@ -24,6 +24,7 @@ class NewExpense extends StatefulWidget {
 class _NewExpenseState extends State<NewExpense> {
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
+  final _descriptionController = TextEditingController();
   DateTime? _selectedDate;
   Category _selectedCategory = Category.leisure;
 
@@ -37,6 +38,7 @@ class _NewExpenseState extends State<NewExpense> {
       // Edit mode: start with the values already stored.
       _titleController.text = expense.title;
       _amountController.text = _formatAmount(expense.amount);
+      _descriptionController.text = expense.description ?? '';
       _selectedDate = expense.date;
       _selectedCategory = expense.category;
     }
@@ -114,6 +116,8 @@ class _NewExpenseState extends State<NewExpense> {
       return;
     }
 
+    final description = _descriptionController.text.trim();
+
     widget.onSubmit(
       Expense(
         // Keep the id when editing so the row is updated, not duplicated.
@@ -122,6 +126,8 @@ class _NewExpenseState extends State<NewExpense> {
         amount: enteredAmount,
         date: _selectedDate!,
         category: _selectedCategory,
+        // A blank description is stored as null ("no description").
+        description: description.isEmpty ? null : description,
       ),
     );
 
@@ -132,6 +138,7 @@ class _NewExpenseState extends State<NewExpense> {
   void dispose() {
     _titleController.dispose();
     _amountController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -255,7 +262,19 @@ class _NewExpenseState extends State<NewExpense> {
                   Expanded(child: _buildDatePickerRow()),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _descriptionController,
+                maxLength: maxDescriptionLength,
+                maxLines: 3,
+                minLines: 1,
+                keyboardType: TextInputType.multiline,
+                decoration: const InputDecoration(
+                  label: Text('Description (optional)'),
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 8),
               if(width >= 600)
                 Row(
                   children: [

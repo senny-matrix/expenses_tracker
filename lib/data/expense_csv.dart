@@ -3,7 +3,14 @@ import 'package:csv/csv.dart';
 import 'package:expense_tracker/models/expense.dart';
 
 /// The columns written to a backup file, in order.
-const expenseCsvColumns = ['id', 'title', 'amount', 'date', 'category'];
+const expenseCsvColumns = [
+  'id',
+  'title',
+  'amount',
+  'date',
+  'category',
+  'description',
+];
 
 /// Thrown when a CSV file cannot be read as an expense backup.
 class ExpenseCsvFormatException implements Exception {
@@ -30,6 +37,7 @@ String encodeExpensesCsv(List<Expense> expenses) {
         expense.amount,
         expense.date.toIso8601String(),
         expense.category.name,
+        expense.description ?? '',
       ],
   ];
   return Csv(addBom: true).encode(rows);
@@ -64,6 +72,9 @@ List<Expense> decodeExpensesCsv(String input) {
   final amountColumn = column('amount');
   final dateColumn = column('date');
   final categoryColumn = column('category');
+  // Optional: backup files written before descriptions existed do not
+  // have this column, and older files must still import.
+  final descriptionColumn = column('description');
 
   final missing = [
     if (titleColumn == null) 'title',
@@ -141,6 +152,14 @@ List<Expense> decodeExpensesCsv(String input) {
       );
     }
 
+    final description = cell(descriptionColumn);
+    if (description.length > maxDescriptionLength) {
+      throw ExpenseCsvFormatException(
+        'Line $line: the description is longer than '
+        '$maxDescriptionLength characters.',
+      );
+    }
+
     expenses.add(
       Expense(
         // A missing id is fine: Expense generates a fresh one.
@@ -149,6 +168,8 @@ List<Expense> decodeExpensesCsv(String input) {
         amount: amount,
         date: date,
         category: category,
+        // A blank cell means "no description", not an empty string.
+        description: description.isEmpty ? null : description,
       ),
     );
   }

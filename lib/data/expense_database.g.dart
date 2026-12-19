@@ -58,8 +58,26 @@ class $ExpensesTableTable extends ExpensesTable
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<Category>($ExpensesTableTable.$convertercategory);
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, title, amount, date, category];
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    amount,
+    date,
+    category,
+    description,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -101,6 +119,15 @@ class $ExpensesTableTable extends ExpensesTable
     } else if (isInserting) {
       context.missing(_dateMeta);
     }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -132,6 +159,10 @@ class $ExpensesTableTable extends ExpensesTable
           data['${effectivePrefix}category'],
         )!,
       ),
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
     );
   }
 
@@ -153,12 +184,16 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
   /// Stores the enum by name (`food`, `travel`, ...) and reads it back
   /// as a [Category].
   final Category category;
+
+  /// Optional, so it is nullable in SQL and may be null in Dart.
+  final String? description;
   const ExpenseRow({
     required this.id,
     required this.title,
     required this.amount,
     required this.date,
     required this.category,
+    this.description,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -172,6 +207,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
         $ExpensesTableTable.$convertercategory.toSql(category),
       );
     }
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
     return map;
   }
 
@@ -182,6 +220,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       amount: Value(amount),
       date: Value(date),
       category: Value(category),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
     );
   }
 
@@ -198,6 +239,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       category: $ExpensesTableTable.$convertercategory.fromJson(
         serializer.fromJson<String>(json['category']),
       ),
+      description: serializer.fromJson<String?>(json['description']),
     );
   }
   @override
@@ -211,6 +253,7 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       'category': serializer.toJson<String>(
         $ExpensesTableTable.$convertercategory.toJson(category),
       ),
+      'description': serializer.toJson<String?>(description),
     };
   }
 
@@ -220,12 +263,14 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     double? amount,
     DateTime? date,
     Category? category,
+    Value<String?> description = const Value.absent(),
   }) => ExpenseRow(
     id: id ?? this.id,
     title: title ?? this.title,
     amount: amount ?? this.amount,
     date: date ?? this.date,
     category: category ?? this.category,
+    description: description.present ? description.value : this.description,
   );
   ExpenseRow copyWithCompanion(ExpensesTableCompanion data) {
     return ExpenseRow(
@@ -234,6 +279,9 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
       amount: data.amount.present ? data.amount.value : this.amount,
       date: data.date.present ? data.date.value : this.date,
       category: data.category.present ? data.category.value : this.category,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
     );
   }
 
@@ -244,13 +292,15 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           ..write('title: $title, ')
           ..write('amount: $amount, ')
           ..write('date: $date, ')
-          ..write('category: $category')
+          ..write('category: $category, ')
+          ..write('description: $description')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, title, amount, date, category);
+  int get hashCode =>
+      Object.hash(id, title, amount, date, category, description);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -259,7 +309,8 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
           other.title == this.title &&
           other.amount == this.amount &&
           other.date == this.date &&
-          other.category == this.category);
+          other.category == this.category &&
+          other.description == this.description);
 }
 
 class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
@@ -268,6 +319,7 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
   final Value<double> amount;
   final Value<DateTime> date;
   final Value<Category> category;
+  final Value<String?> description;
   final Value<int> rowid;
   const ExpensesTableCompanion({
     this.id = const Value.absent(),
@@ -275,6 +327,7 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
     this.amount = const Value.absent(),
     this.date = const Value.absent(),
     this.category = const Value.absent(),
+    this.description = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExpensesTableCompanion.insert({
@@ -283,6 +336,7 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
     required double amount,
     required DateTime date,
     required Category category,
+    this.description = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -295,6 +349,7 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
     Expression<double>? amount,
     Expression<DateTime>? date,
     Expression<String>? category,
+    Expression<String>? description,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -303,6 +358,7 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
       if (amount != null) 'amount': amount,
       if (date != null) 'date': date,
       if (category != null) 'category': category,
+      if (description != null) 'description': description,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -313,6 +369,7 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
     Value<double>? amount,
     Value<DateTime>? date,
     Value<Category>? category,
+    Value<String?>? description,
     Value<int>? rowid,
   }) {
     return ExpensesTableCompanion(
@@ -321,6 +378,7 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
       amount: amount ?? this.amount,
       date: date ?? this.date,
       category: category ?? this.category,
+      description: description ?? this.description,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -345,6 +403,9 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
         $ExpensesTableTable.$convertercategory.toSql(category.value),
       );
     }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -359,6 +420,7 @@ class ExpensesTableCompanion extends UpdateCompanion<ExpenseRow> {
           ..write('amount: $amount, ')
           ..write('date: $date, ')
           ..write('category: $category, ')
+          ..write('description: $description, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -383,6 +445,7 @@ typedef $$ExpensesTableTableCreateCompanionBuilder =
       required double amount,
       required DateTime date,
       required Category category,
+      Value<String?> description,
       Value<int> rowid,
     });
 typedef $$ExpensesTableTableUpdateCompanionBuilder =
@@ -392,6 +455,7 @@ typedef $$ExpensesTableTableUpdateCompanionBuilder =
       Value<double> amount,
       Value<DateTime> date,
       Value<Category> category,
+      Value<String?> description,
       Value<int> rowid,
     });
 
@@ -429,6 +493,11 @@ class $$ExpensesTableTableFilterComposer
         column: $table.category,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$ExpensesTableTableOrderingComposer
@@ -464,6 +533,11 @@ class $$ExpensesTableTableOrderingComposer
     column: $table.category,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExpensesTableTableAnnotationComposer
@@ -489,6 +563,11 @@ class $$ExpensesTableTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Category, String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
 }
 
 class $$ExpensesTableTableTableManager
@@ -529,6 +608,7 @@ class $$ExpensesTableTableTableManager
                 Value<double> amount = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<Category> category = const Value.absent(),
+                Value<String?> description = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesTableCompanion(
                 id: id,
@@ -536,6 +616,7 @@ class $$ExpensesTableTableTableManager
                 amount: amount,
                 date: date,
                 category: category,
+                description: description,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -545,6 +626,7 @@ class $$ExpensesTableTableTableManager
                 required double amount,
                 required DateTime date,
                 required Category category,
+                Value<String?> description = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesTableCompanion.insert(
                 id: id,
@@ -552,6 +634,7 @@ class $$ExpensesTableTableTableManager
                 amount: amount,
                 date: date,
                 category: category,
+                description: description,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

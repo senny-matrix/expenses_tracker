@@ -14,12 +14,16 @@ const categoryIcons = {
   Category.work: Icons.work,
 };
 
+/// The longest description we accept in the form and in CSV imports.
+const maxDescriptionLength = 300;
+
 class Expense {
   Expense({
     required this.title,
     required this.amount,
     required this.date,
     required this.category,
+    this.description,
     String? id,
   }) : id = id ?? uuid.v4();
 
@@ -28,6 +32,13 @@ class Expense {
   final double amount;
   final DateTime date;
   final Category category;
+
+  /// Optional free text about the expense. Null when the user left it blank.
+  final String? description;
+
+  /// True when there is a description worth showing on the card.
+  bool get hasDescription =>
+      description != null && description!.trim().isNotEmpty;
 
   String get formattedDate {
     return formatter.format(date);
