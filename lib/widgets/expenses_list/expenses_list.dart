@@ -8,11 +8,14 @@ class ExpensesList extends StatelessWidget {
     super.key,
     required this.expenses,
     required this.onRemoveExpense,
+    required this.onEditExpense,
   });
 
   final List<Expense> expenses;
 
   final void Function(Expense expense) onRemoveExpense;
+
+  final void Function(Expense expense) onEditExpense;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +33,11 @@ class ExpensesList extends StatelessWidget {
         onDismissed: (direction) {
           onRemoveExpense(expenses[index]);
         },
-        child: ExpenseItem(expenses[index]),
+        // Tapping the card opens the edit form.
+        child: ExpenseItem(
+          expenses[index],
+          onTap: () => onEditExpense(expenses[index]),
+        ),
       ),
     );
   }

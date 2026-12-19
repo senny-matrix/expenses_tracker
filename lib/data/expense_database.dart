@@ -94,6 +94,22 @@ class ExpenseDatabase extends _$ExpenseDatabase {
     );
   }
 
+  /// UPDATE: overwrite the editable fields of the row with this id.
+  ///
+  /// Unlike [insertExpense], this leaves the id alone and only changes the
+  /// columns shown in the form.
+  Future<void> updateExpense(Expense expense) {
+    return (update(expensesTable)..where((row) => row.id.equals(expense.id)))
+        .write(
+          ExpensesTableCompanion(
+            title: Value(expense.title),
+            amount: Value(expense.amount),
+            date: Value(expense.date),
+            category: Value(expense.category),
+          ),
+        );
+  }
+
   /// CREATE (bulk): insert many expenses, replacing rows with the same id.
   ///
   /// Used when importing a CSV backup: rows already in the database are

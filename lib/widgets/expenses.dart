@@ -34,18 +34,31 @@ class _ExpensesState extends State<Expenses> {
     _expensesStream = _database.watchExpenses();
   }
 
-  void _openAddExpenseOverlay() {
+  void _openExpenseOverlay({Expense? expense}) {
     showModalBottomSheet(
       useSafeArea: true,
       isScrollControlled: true,
       context: context,
-      builder: (ctx) => NewExpense(onAddExpense: _addExpense),
+      // Passing an expense puts the form in edit mode: it opens prefilled
+      // and saves with the same id.
+      builder: (ctx) => NewExpense(
+        expense: expense,
+        onSubmit: expense == null ? _addExpense : _updateExpense,
+      ),
     );
   }
 
   Future<void> _addExpense(Expense expense) async {
     // No setState needed: the stream pushes the new list to the UI.
     await _database.insertExpense(expense);
+  }
+
+  Future<void> _updateExpense(Expense expense) async {
+    await _database.updateExpense(expense);
+    if (!mounted) {
+      return;
+    }
+    _showMessage('${expense.title} updated.');
   }
 
   Future<void> _removeExpense(Expense expense) async {
@@ -181,6 +194,7 @@ class _ExpensesState extends State<Expenses> {
           mainContent = ExpensesList(
             expenses: expenses,
             onRemoveExpense: _removeExpense,
+            onEditExpense: (expense) => _openExpenseOverlay(expense: expense),
           );
         }
 
@@ -188,7 +202,7 @@ class _ExpensesState extends State<Expenses> {
           appBar: AppBar(
             actions: [
               IconButton(
-                onPressed: _openAddExpenseOverlay,
+                onPressed: _openExpenseOverlay,
                 icon: const Icon(Icons.add),
               ),
               PopupMenuButton<String>(

@@ -8,9 +8,14 @@ import 'package:expense_tracker/models/expense.dart';
 final formatter = DateFormat.yMd();
 
 class NewExpense extends StatefulWidget {
-  const NewExpense({super.key, required this.onAddExpense});
+  const NewExpense({super.key, required this.onSubmit, this.expense});
 
-  final void Function(Expense expense) onAddExpense;
+  /// Called with the finished expense. When [expense] is set, this is the
+  /// edited expense and keeps its id; otherwise it is a brand-new one.
+  final void Function(Expense expense) onSubmit;
+
+  /// The expense being edited, or null when adding a new expense.
+  final Expense? expense;
 
   @override
   State<NewExpense> createState() => _NewExpenseState();
@@ -21,6 +26,28 @@ class _NewExpenseState extends State<NewExpense> {
   final _amountController = TextEditingController();
   DateTime? _selectedDate;
   Category _selectedCategory = Category.leisure;
+
+  bool get _isEditing => widget.expense != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final expense = widget.expense;
+    if (expense != null) {
+      // Edit mode: start with the values already stored.
+      _titleController.text = expense.title;
+      _amountController.text = _formatAmount(expense.amount);
+      _selectedDate = expense.date;
+      _selectedCategory = expense.category;
+    }
+  }
+
+  /// 19.99 -> '19.99', but 1000.0 -> '1000' (no pointless '.0' in the field).
+  String _formatAmount(double amount) {
+    return amount == amount.roundToDouble()
+        ? amount.toStringAsFixed(0)
+        : amount.toString();
+  }
 
   void _presentDatePicker() async {
     final now = DateTime.now();
@@ -87,8 +114,10 @@ class _NewExpenseState extends State<NewExpense> {
       return;
     }
 
-    widget.onAddExpense(
+    widget.onSubmit(
       Expense(
+        // Keep the id when editing so the row is updated, not duplicated.
+        id: widget.expense?.id,
         title: _titleController.text.trim(),
         amount: enteredAmount,
         date: _selectedDate!,
@@ -145,6 +174,13 @@ class _NewExpenseState extends State<NewExpense> {
           padding: EdgeInsets.fromLTRB(16, 48, 16, keyboardSpace + 16),
           child: Column(
             children: [
+              if (_isEditing) ...[
+                Text(
+                  'Edit Expense',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+              ],
               if (width >= 600)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,7 +268,7 @@ class _NewExpenseState extends State<NewExpense> {
                     ),
                     ElevatedButton(
                       onPressed: _submitExpenseData,
-                      child: const Text('Save Expense'),
+                      child: Text(_isEditing ? 'Save Changes' : 'Save Expense'),
                     ),
                   ],
                 )
@@ -280,7 +316,7 @@ class _NewExpenseState extends State<NewExpense> {
                       ),
                       ElevatedButton(
                         onPressed: _submitExpenseData,
-                        child: const Text('Save Expense'),
+                        child: Text(_isEditing ? 'Save Changes' : 'Save Expense'),
                       ),
                     ],
                   ),

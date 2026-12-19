@@ -16,6 +16,31 @@ void main() {
     expect(rows, hasLength(2));
   });
 
+  test('updateExpense changes a row in place', () async {
+    final before = await db.loadExpenses();
+    final existing = before.firstWhere((e) => e.title == 'Flutter Course');
+
+    await db.updateExpense(
+      Expense(
+        id: existing.id,
+        title: 'Flutter Course (fixed)',
+        amount: 25.5,
+        date: DateTime(2026, 2, 3),
+        category: Category.travel,
+      ),
+    );
+
+    final after = await db.loadExpenses();
+    // Still the same number of rows: an edit, not a duplicate.
+    expect(after, hasLength(before.length));
+
+    final updated = after.firstWhere((e) => e.id == existing.id);
+    expect(updated.title, 'Flutter Course (fixed)');
+    expect(updated.amount, 25.5);
+    expect(updated.date, DateTime(2026, 2, 3));
+    expect(updated.category, Category.travel);
+  });
+
   test('importExpenses updates rows with a known id and adds new ones', () async {
     final existing = (await db.loadExpenses()).first;
 
