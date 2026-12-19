@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:expense_tracker/data/expense_csv.dart';
 import 'package:expense_tracker/data/expense_database.dart';
 import 'package:expense_tracker/widgets/chart/chart.dart';
+import 'package:expense_tracker/widgets/date_filter_bar.dart';
 import 'package:expense_tracker/widgets/expenses_list/expenses_list.dart';
+import 'package:expense_tracker/models/date_filter.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/widgets/new_expense.dart';
 import 'package:file_picker/file_picker.dart';
@@ -12,10 +14,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 class Expenses extends StatefulWidget {
-  const Expenses({super.key, this.database});
+  const Expenses({super.key, this.database, this.now});
 
   /// Optional database override. Tests pass an in-memory database here.
   final ExpenseDatabase? database;
+
+  /// Clock override for the date filters. Tests pin "today" here; the app
+  /// leaves it null and uses [DateTime.now].
+  final DateTime? now;
 
   @override
   State<Expenses> createState() => _ExpensesState();
@@ -24,6 +30,12 @@ class Expenses extends StatefulWidget {
 class _ExpensesState extends State<Expenses> {
   late final ExpenseDatabase _database;
   late final Stream<List<Expense>> _expensesStream;
+
+  /// Which dates the list is narrowed down to. "All" is the default so the
+  /// screen looks and behaves as before until a filter is chosen.
+  DateFilter _dateFilter = const DateFilter.all();
+
+  DateTime get _now => widget.now ?? DateTime.now();
 
   @override
   void initState() {
@@ -150,9 +162,8 @@ class _ExpensesState extends State<Expenses> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _showImportError(String message) {
@@ -180,6 +191,12 @@ class _ExpensesState extends State<Expenses> {
       builder: (context, snapshot) {
         final expenses = snapshot.data ?? const <Expense>[];
 
+        // The filter only affects what is shown: the chart and the database
+        // still see every expense.
+        final visibleExpenses = expenses
+            .where((expense) => _dateFilter.contains(expense.date, now: _now))
+            .toList();
+
         Widget mainContent;
         if (snapshot.connectionState == ConnectionState.waiting) {
           mainContent = const Center(child: CircularProgressIndicator());
@@ -190,9 +207,20 @@ class _ExpensesState extends State<Expenses> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
           );
+        } else if (visibleExpenses.isEmpty) {
+          mainContent = Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'No expenses found for ${_dateFilter.describe()}.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+          );
         } else {
           mainContent = ExpensesList(
-            expenses: expenses,
+            expenses: visibleExpenses,
             onRemoveExpense: _removeExpense,
             onEditExpense: (expense) => _openExpenseOverlay(expense: expense),
           );
@@ -241,19 +269,30 @@ class _ExpensesState extends State<Expenses> {
             ],
             title: const Text('MicroSkills Expense Tracker'),
           ),
-          body: width < 600
-              ? Column(
-                  children: [
-                    Chart(expenses: expenses),
-                    Expanded(child: mainContent),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: Chart(expenses: expenses)),
-                    Expanded(child: mainContent),
-                  ],
-                ),
+          body: Column(
+            children: [
+              DateFilterBar(
+                selected: _dateFilter,
+                now: widget.now,
+                onChanged: (filter) => setState(() => _dateFilter = filter),
+              ),
+              Expanded(
+                child: width < 600
+                    ? Column(
+                        children: [
+                          Chart(expenses: expenses),
+                          Expanded(child: mainContent),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(child: Chart(expenses: expenses)),
+                          Expanded(child: mainContent),
+                        ],
+                      ),
+              ),
+            ],
+          ),
         );
       },
     );
